@@ -1,0 +1,133 @@
+// Prisma schema for MyHealth
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PATIENT
+  DOCTOR
+  ADMIN
+}
+
+enum AppointmentStatus {
+  UPCOMING
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  passwordHash String?
+  phone     String?
+  role      UserRole @default(PATIENT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  doctorProfile DoctorProfile?
+  appointments  Appointment[] @relation("PatientAppointments")
+  reviews       Review[]
+  reports       Report[]
+}
+
+model DoctorProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  bmdcNumber    String?
+  specialty     String
+  qualifications String?
+  bio           String?
+  fee           Int
+  verified      Boolean  @default(false)
+  telemedicine  Boolean  @default(false)
+  avgWaitMinutes Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User      @relation(fields: [userId], references: [id])
+  chambers      Chamber[]
+  appointments  Appointment[] @relation("DoctorAppointments")
+  reviews       Review[]
+}
+
+model Clinic {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  address   String
+  area      String
+  city      String
+  phone     String?
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chambers  Chamber[]
+}
+
+model Chamber {
+  id          String   @id @default(cuid())
+  doctorId    String
+  clinicId    String
+  visitingDays String
+  visitingHours String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  doctor      DoctorProfile @relation(fields: [doctorId], references: [id])
+  clinic      Clinic        @relation(fields: [clinicId], references: [id])
+  appointments Appointment[]
+}
+
+model Appointment {
+  id         String             @id @default(cuid())
+  patientId  String
+  doctorId   String
+  chamberId  String?
+  type       String
+  date       DateTime
+  status     AppointmentStatus  @default(UPCOMING)
+  notes      String?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  patient    User           @relation("PatientAppointments", fields: [patientId], references: [id])
+  doctor     DoctorProfile  @relation("DoctorAppointments", fields: [doctorId], references: [id])
+  chamber    Chamber?       @relation(fields: [chamberId], references: [id])
+  review     Review?
+}
+
+model Review {
+  id            String   @id @default(cuid())
+  appointmentId String   @unique
+  doctorId      String
+  patientId     String
+  rating        Int
+  communicationRating Int?
+  explanationRating   Int?
+  waitingTimeRating   Int?
+  professionalismRating Int?
+  facilityRating      Int?
+  comment       String?
+  createdAt     DateTime @default(now())
+
+  appointment   Appointment   @relation(fields: [appointmentId], references: [id])
+  doctor        DoctorProfile @relation(fields: [doctorId], references: [id])
+  patient       User          @relation(fields: [patientId], references: [id])
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  patientId String
+  title     String
+  fileUrl   String
+  createdAt DateTime @default(now())
+
+  patient   User     @relation(fields: [patientId], references: [id])
+}
